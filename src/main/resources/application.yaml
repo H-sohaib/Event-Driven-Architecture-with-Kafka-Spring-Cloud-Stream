@@ -1,0 +1,50 @@
+spring:
+  cloud:
+    function:
+      poller:
+        fixed-delay: 10
+      # Activate multiple functions (order: supplier -> stream -> consumer if you want all).
+      definition: pageEventSupplier;kStreamFunction;getEvent;fluxSupplier
+    stream:
+      bindings:
+        # Supplier output -> raw page events
+        pageEventSupplier-out-0:
+          destination: page-events
+          content-type: application/json
+
+        # Kafka Streams function input (consumes PageEvent)
+        kStreamFunction-in-0:
+          destination: page-events
+          content-type: application/json
+        # Kafka Streams function output (emits counts)
+        kStreamFunction-out-0:
+          destination: page-event-counts
+          content-type: application/json
+
+        # Simple consumer of page events (if you also want to observe original events)
+        getEvent-in-0:
+          destination: users
+          group: order-service-group
+          content-type: application/json
+
+      kafka:
+        binder:
+          application-id: page-events-streams
+          brokers: localhost:9092
+          auto-create-topics: true
+        bindings:
+          kStreamFunction-in-0:
+            consumer:
+              # Optional SerDes (JsonSerde infers from content-type)
+              key-serde: org.apache.kafka.common.serialization.Serdes$StringSerde
+              value-serde: org.springframework.kafka.support.serializer.JsonSerde
+          kStreamFunction-out-0:
+            producer:
+              key-serde: org.apache.kafka.common.serialization.Serdes$StringSerde
+              value-serde: org.apache.kafka.common.serialization.Serdes$LongSerde
+
+logging:
+  level:
+    org.springframework.cloud.stream: DEBUG
+    org.springframework.kafka: DEBUG
+    com.ap1.event_driven_architecture_kafka: DEBUG
